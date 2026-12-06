@@ -41,6 +41,9 @@
                 @if (date) {
                     <small class="small text-muted">{{date | customDate}}</small>
                 }
+                @if (type === DataType.Document && item.__search_hit__?.highlights) {
+                    <div class="small text-muted text-truncate" [innerHtml]="item.__search_hit__.highlights"></div>
+                }
             </div>
             <div class="btn-group ms-auto">
                 <button #primaryButton type="button" class="btn btn-sm btn-outline-primary d-flex"

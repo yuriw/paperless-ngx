@@ -3824,6 +3824,7 @@ class GlobalSearchView(PassUserMixin):
 
         OBJECT_LIMIT = 3
         docs = []
+        doc_hits = []
         if request.user.has_perm("documents.view_document"):
             # Never more than OBJECT_LIMIT rows come back here, so annotating
             # is cheap -- and without it these results show the root
@@ -3849,6 +3850,14 @@ class GlobalSearchView(PassUserMixin):
                     for doc_id in matching_ids
                     if doc_id in docs_by_id
                 ][:OBJECT_LIMIT]
+                # Reuse the same snippet generator the main document search
+                # uses, so the quick-search dropdown also shows a highlighted
+                # content match instead of just the title.
+                doc_hits = get_backend().highlight_hits(
+                    query,
+                    [doc.id for doc in docs],
+                    search_mode=SearchMode.TEXT,
+                )
         saved_views = (
             restrict_queryset_to_visible(
                 SavedView.objects.filter(name__icontains=query),
@@ -3948,11 +3957,20 @@ class GlobalSearchView(PassUserMixin):
             "request": request,
         }
 
-        docs_serializer = DocumentSerializer(
-            docs,
-            many=True,
-            context=context,
-            fields=("id", "title", "created"),
+        docs_serializer = (
+            SearchResultSerializer(
+                doc_hits,
+                many=True,
+                context=context,
+                fields=("id", "title", "created"),
+            )
+            if doc_hits
+            else DocumentSerializer(
+                docs,
+                many=True,
+                context=context,
+                fields=("id", "title", "created"),
+            )
         )
         saved_views_serializer = SavedViewSerializer(
             saved_views,
